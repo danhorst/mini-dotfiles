@@ -53,6 +53,7 @@ _dequarantine_app "/Applications/QLMarkdown.app"
 _dequarantine_app "/Applications/QuickLook Video.app"
 _dequarantine_app "/Applications/Signal.app"
 _dequarantine_app "/Applications/Visual Studio Code.app"
+_dequarantine_app "/Applications/WhatCable.app"
 _dequarantine_app "/Applications/cmux.app"
 
 section "Codex"
