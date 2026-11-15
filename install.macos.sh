@@ -93,6 +93,11 @@ else
   echo "Skipping rtk bootstrap for Codex (rtk or Codex.app not found)"
 fi
 
+section "RemCTL"
+
+echo "Installing or upgrading RemCTL"
+"$dotfiles_directory/bin/install-remctl"
+
 section "TerminalWidget"
 
 echo "Linking terminal-widget"

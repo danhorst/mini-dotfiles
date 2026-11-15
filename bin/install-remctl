@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly repo_root="${HOME}/git/viticci/remctl"
+readonly repo_url="https://github.com/viticci/remctl.git"
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "RemCTL requires macOS." >&2
+  exit 1
+fi
+
+if ! command -v git >/dev/null 2>&1; then
+  echo "git is required to install RemCTL." >&2
+  exit 1
+fi
+
+if [[ -e "$repo_root" ]]; then
+  if [[ ! -d "$repo_root/.git" ]]; then
+    echo "Refusing to use $repo_root: it exists but is not a Git checkout." >&2
+    exit 1
+  fi
+
+  origin="$(git -C "$repo_root" remote get-url origin)"
+  case "$origin" in
+    https://github.com/viticci/remctl|https://github.com/viticci/remctl.git|git@github.com:viticci/remctl.git)
+      ;;
+    *)
+      echo "Refusing to use $repo_root: origin is $origin, not $repo_url." >&2
+      exit 1
+      ;;
+  esac
+
+  if [[ -n "$(git -C "$repo_root" status --porcelain)" ]]; then
+    echo "Refusing to update $repo_root because it has local changes." >&2
+    exit 1
+  fi
+
+  git -C "$repo_root" pull --ff-only
+else
+  mkdir -p "$(dirname "$repo_root")"
+  git clone "$repo_url" "$repo_root"
+fi
+
+cd "$repo_root"
+exec ./install.sh --from-source --bootstrap "$@"
