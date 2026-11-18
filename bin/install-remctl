@@ -3,6 +3,15 @@ set -euo pipefail
 
 readonly repo_root="${HOME}/git/viticci/remctl"
 readonly repo_url="https://github.com/viticci/remctl.git"
+readonly prefix="${PREFIX:-$HOME}"
+readonly bin_dir="${REMCTL_BIN_DIR:-$prefix/bin}"
+readonly app_dir="${REMCTL_APP_DIR:-$prefix/Applications}"
+readonly installed_revision_file="$bin_dir/.remctl-dotfiles-revision"
+
+remctl_is_installed() {
+  [[ -x "$bin_dir/remctl" &&
+    -x "$app_dir/RemCTL Capability Host.app/Contents/MacOS/RemCTL Capability Host" ]]
+}
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "RemCTL requires macOS." >&2
@@ -35,6 +44,11 @@ if [[ -e "$repo_root" ]]; then
     exit 1
   fi
 
+  # Existing installs predate the revision file. Record their checkout before pulling.
+  if [[ $# -eq 0 && ! -e "$installed_revision_file" ]] && remctl_is_installed; then
+    git -C "$repo_root" rev-parse HEAD > "$installed_revision_file"
+  fi
+
   git -C "$repo_root" pull --ff-only
 else
   mkdir -p "$(dirname "$repo_root")"
@@ -42,4 +56,18 @@ else
 fi
 
 cd "$repo_root"
-exec ./install.sh --from-source --bootstrap "$@"
+
+if [[ $# -gt 0 ]]; then
+  exec ./install.sh --from-source --bootstrap "$@"
+fi
+
+revision="$(git rev-parse HEAD)"
+if remctl_is_installed && [[ -f "$installed_revision_file" &&
+  "$(cat "$installed_revision_file")" == "$revision" ]]; then
+  echo "RemCTL is up to date."
+  exit 0
+fi
+
+echo "Installing or upgrading RemCTL"
+./install.sh --from-source --bootstrap
+printf '%s\n' "$revision" > "$installed_revision_file"

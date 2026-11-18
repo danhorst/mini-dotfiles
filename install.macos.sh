@@ -95,7 +95,6 @@ fi
 
 section "RemCTL"
 
-echo "Installing or upgrading RemCTL"
 "$dotfiles_directory/bin/install-remctl"
 
 section "TerminalWidget"
