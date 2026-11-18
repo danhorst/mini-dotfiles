@@ -11,15 +11,6 @@ esac
 is_macos() { [ "$OS" = macos ]; }
 is_linux() { [ "$OS" = linux ]; }
 
-# Modification time of a file as a Unix timestamp (BSD vs GNU stat).
-file_mtime() {
-  if is_macos; then
-    stat -f '%m' "$1"
-  else
-    stat -c '%Y' "$1"
-  fi
-}
-
 safe_default() {
   local domain="$1" key="$2" type="$3" value="$4"
   local normalized="$value"

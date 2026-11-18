@@ -58,24 +58,24 @@ _dequarantine_app "/Applications/cmux.app"
 
 section "Codex"
 
-echo "Linking codex"
+codex_cli=""
+for candidate in \
+  "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex" \
+  "/Applications/ChatGPT.app/Contents/Resources/codex" \
+  "/Applications/Codex.app/Contents/Resources/codex"; do
+  if [ -x "$candidate" ]; then
+    codex_cli="$candidate"
+    break
+  fi
+done
 
-if ! command -v brew >/dev/null 2>&1; then
+if [ -z "$codex_cli" ]; then
+  echo "  WARNING: Codex CLI not found in ChatGPT.app or Codex.app. Skipping CLI symlink."
+elif ! command -v brew >/dev/null 2>&1; then
   echo "WARNING: brew not found. Skipping Codex CLI symlink."
 else
-  codex_app_resources=""
-  if [ -x "/Applications/ChatGPT.app/Contents/Resources/codex" ]; then
-    # OpenAI folded the Codex.app bundle into ChatGPT.app; the executable moved with it.
-    codex_app_resources="/Applications/ChatGPT.app/Contents/Resources/codex"
-  elif [ -x "/Applications/Codex.app/Contents/Resources/codex" ]; then
-    codex_app_resources="/Applications/Codex.app/Contents/Resources/codex"
-  fi
-
-  if [ -z "$codex_app_resources" ]; then
-    echo "  WARNING: codex executable not found in ChatGPT.app or Codex.app. Skipping Codex CLI symlink."
-  else
-    safe_symlink "$codex_app_resources" "$(brew --prefix)/bin/codex"
-  fi
+  echo "Linking codex"
+  safe_symlink "$codex_cli" "$(brew --prefix)/bin/codex"
 fi
 
 mkdir -p "$HOME/.codex"
@@ -86,11 +86,11 @@ while IFS= read -r -d '' file; do
   safe_symlink "$file" "$HOME/.codex/$filename"
 done < <(find "$dotfiles_directory/codex" -maxdepth 1 -type f -print0)
 
-if command -v rtk &>/dev/null && [ -d "/Applications/Codex.app" ]; then
+if [ -n "$codex_cli" ] && command -v rtk &>/dev/null; then
   echo "Bootstrapping rtk for Codex"
   rtk init --codex --global
 else
-  echo "Skipping rtk bootstrap for Codex (rtk or Codex.app not found)"
+  echo "Skipping rtk bootstrap for Codex (rtk or Codex CLI not found)"
 fi
 
 section "RemCTL"

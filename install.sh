@@ -8,9 +8,10 @@ upgrade=true
 
 print_help() {
   cat <<EOF
-Usage: $0 [-b] [-n] [--no-upgrade] [-h]
+Usage: $0 [-f | -b] [-n] [--no-upgrade] [-h]
 
-  -b, --brew       Update Homebrew and install from Brewfile (bypasses 24h cache)
+  -f, --force      Update Homebrew and run brew bundle even if already done today
+  -b, --brew       Alias for --force
   -n, --network    Reset Unbound, Caddy, and pf network configuration (macOS only)
       --no-upgrade  Skip brew upgrade after bundle
   -h, --help       Show this help message
@@ -19,11 +20,11 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -b|--brew)    brew_force=true ;;
+    -f|--force|-b|--brew) brew_force=true ;;
     -n|--network) network_force=true ;;
     --no-upgrade) upgrade=false ;;
     -h|--help)    print_help; exit 0 ;;
-    *) echo "Usage: $0 [-b] [-n] [--no-upgrade] [-h]" >&2; exit 1 ;;
+    *) print_help >&2; exit 1 ;;
   esac
   shift
 done
@@ -142,28 +143,41 @@ section "Packages"
 
 echo "Ensuring baseline brew formulas are installed"
 _bundle_stamp="${HOME}/.homebrew-bundle-last-run"
-if ! git diff --quiet HEAD -- Brewfile "Brewfile.$OS" 2>/dev/null; then
-  echo "  Brewfile has uncommitted changes; forcing bundle"
+_update_stamp="${HOME}/.homebrew-update-last-run"
+_today="$(date +%F)"
+_bundle_day="$(date -r "$_bundle_stamp" +%F 2>/dev/null)"
+# Older installers stamped the bundle only when the index update also succeeded.
+_update_day="$(date -r "$_update_stamp" +%F 2>/dev/null || echo "$_bundle_day")"
+if [ -n "$(git status --porcelain -- Brewfile "Brewfile.$OS")" ]; then
+  echo "  Brewfile has uncommitted changes; forcing Homebrew update and bundle"
   brew_force=true
 fi
 if [ -f "$_bundle_stamp" ] && ! ssh-add -l &>/dev/null; then
   echo "  Skipping: no SSH keys loaded on agent"
-elif [ "$brew_force" = false ] && [ -f "$_bundle_stamp" ] && (( $(date +%s) - $(file_mtime "$_bundle_stamp") < 86400 )); then
-  echo "  Skipping: brew bundle ran within the last 24h (use -b to force)"
+elif [ "$brew_force" = false ] && [ "$_update_day" = "$_today" ] && [ "$_bundle_day" = "$_today" ]; then
+  echo "  Homebrew update and bundle already ran today (use --force to rerun)"
 else
   _bundle_ok=true
-  brew update || _bundle_ok=false
+  if [ "$brew_force" = true ] || [ "$_update_day" != "$_today" ]; then
+    if brew update; then
+      touch "$_update_stamp"
+    else
+      _bundle_ok=false
+    fi
+  else
+    echo "  Homebrew index already updated today"
+  fi
   HOMEBREW_NO_AUTO_UPDATE=1 brew bundle --file Brewfile -v || _bundle_ok=false
   if [ -f "Brewfile.$OS" ]; then
     HOMEBREW_NO_AUTO_UPDATE=1 brew bundle --file "Brewfile.$OS" -v || _bundle_ok=false
   fi
   if [ "$upgrade" = true ]; then
-    brew upgrade
+    HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade
   fi
   if [ "$_bundle_ok" = true ]; then
     touch "$_bundle_stamp"
   else
-    echo "  brew bundle had errors; stamp not set — re-run to retry"
+    echo "  Homebrew update or bundle failed. Re-run to retry."
   fi
 fi
 
