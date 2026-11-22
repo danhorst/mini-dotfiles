@@ -292,11 +292,16 @@ if [ -z "$net_client_ip" ] || [[ "$net_client_ip" =~ ^[0-9]+:[0-9]+$ ]]; then
 fi
 
 # DNS servers
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    mapfile -t net_dns_ip < <(scutil --dns 2>/dev/null | grep 'nameserver\[' | awk '{print $3}' | sort -u)
-else
-    mapfile -t net_dns_ip < <(grep '^nameserver [0-9.]' /etc/resolv.conf | awk '{print $2}')
-fi
+net_dns_ip=()
+while IFS= read -r dns_ip; do
+    net_dns_ip+=("$dns_ip")
+done < <(
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        scutil --dns 2>/dev/null | grep 'nameserver\[' | awk '{print $3}' | sort -u
+    else
+        grep '^nameserver [0-9.]' /etc/resolv.conf | awk '{print $2}'
+    fi
+)
 
 # Uptime (cached — reused for load averages and sys_uptime)
 uptime_raw=$(uptime)
